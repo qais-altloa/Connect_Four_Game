@@ -2,19 +2,22 @@
 
 A desktop Connect Four game built with Python and Tkinter, where you play against an AI powered by **four interchangeable search algorithms**: Minimax, Alpha-Beta Pruning, A\*, and Greedy. Beyond just playing, the app doubles as a **laboratory**: it measures each algorithm (nodes visited, nodes pruned, depth reached, execution time) and can compare them side by side or pit them against each other in tournaments.
 
-<!-- Add a screenshot here: ![Connect Four AI Lab](docs/screenshot.png) -->
+<p align="center">
+  <img src="images/Screenshot%202026-12-19%20205641.png" alt="Connect Four AI Lab main window" width="850">
+</p>
 
 ---
 
 ## Table of Contents
 
 1. [Features](#features)
-2. [Requirements](#requirements)
-3. [Getting Started](#getting-started)
-4. [How to Play](#how-to-play)
-5. [Project Structure](#project-structure)
-6. [Architecture](#architecture)
-7. [The Algorithms](#the-algorithms)
+2. [Screenshots](#screenshots)
+3. [Requirements](#requirements)
+4. [Getting Started](#getting-started)
+5. [How to Play](#how-to-play)
+6. [Project Structure](#project-structure)
+7. [Architecture](#architecture)
+8. [The Algorithms](#the-algorithms)
    - [Board representation](#board-representation)
    - [Evaluation function](#evaluation-function)
    - [Move ordering](#move-ordering)
@@ -23,11 +26,11 @@ A desktop Connect Four game built with Python and Tkinter, where you play agains
    - [A\* Search](#3-a-search)
    - [Greedy](#4-greedy)
    - [Algorithm summary](#algorithm-summary)
-8. [Benchmarking Tools](#benchmarking-tools)
-9. [Save File Format](#save-file-format)
-10. [Configuration Reference](#configuration-reference)
-11. [Known Limitations](#known-limitations)
-12. [Possible Improvements](#possible-improvements)
+9. [Benchmarking Tools](#benchmarking-tools)
+10. [Save File Format](#save-file-format)
+11. [Configuration Reference](#configuration-reference)
+12. [Known Limitations](#known-limitations)
+13. [Possible Improvements](#possible-improvements)
 
 ---
 
@@ -45,6 +48,29 @@ A desktop Connect Four game built with Python and Tkinter, where you play agains
 - **Move ordering toggle** so you can observe its effect on pruning
 - Winning four is highlighted, and hovering a column previews where your disc will land
 - **No third-party dependencies**: standard library only
+
+## Screenshots
+
+### Main game window
+The board on the left, with the strategy, difficulty, board size, and game controls in the side panel. The four discs of the winning line are circled in black.
+
+<p align="center">
+  <img src="images/Screenshot%202026-12-19%20205641.png" alt="Main game window with a finished game" width="850">
+</p>
+
+### Algorithm comparison
+All four algorithms run on the same three positions at search depth 2. Minimax and Alpha-Beta return the same evaluation (333295.0), but Alpha-Beta visits roughly half as many nodes (25.7 vs 54.7) by pruning, and finishes faster.
+
+<p align="center">
+  <img src="images/Screenshot%202026-12-19%20205716.png" alt="Algorithm comparison table and charts" width="850">
+</p>
+
+### AI tournament
+Two strategies play full games against each other with alternating seats. The summary shows wins, losses, draws, win rate, and average time per decision.
+
+<p align="center">
+  <img src="images/Screenshot%202026-12-19%20205952.png" alt="AI tournament results" width="850">
+</p>
 
 ## Requirements
 
