@@ -131,7 +131,7 @@ python game.py
 | **Mark Medhat** | A\* search (`choose_astar`); strategy registry (`STRATEGIES`, `STRATEGY_HELP`); board drawing (`draw_board`, `_on_canvas_resize`); save / load game | 309-379, 528-635 |
 | **Ismail Ayman** | Board rules and win detection; evaluation function and move ordering; strategy / difficulty / board-size change handlers | 636-657 |
 | **Abdelrahman Amr** | Greedy (`choose_greedy`); side panel UI (`_build_ui`, `_section_label`, `_button`); replay window (`open_replay`) | 76-308, 1023-1095 |
-| **Omar Mohammed** | Algorithm comparison (`run_comparison`, `build_test_positions`); telemetry helpers (`LAST_STATS`, `_reset_stats`, `_finish`, `_validate_depth`); comparison window setup and comparison tab | 658-858, 1021 |
+| **Omar Mohammed** | Algorithm comparison (`run_comparison`, `build_test_positions`); telemetry helpers (`LAST_STATS`, `_reset_stats`, `_finish`, `_validate_depth`); comparison window setup and comparison tab | 658-858|
 
 Lines 1-34 of `game.py` (imports and colour constants) are shared by the whole team.
 
