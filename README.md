@@ -16,8 +16,9 @@ A desktop Connect Four game built with Python and Tkinter, where you play agains
 4. [Getting Started](#getting-started)
 5. [How to Play](#how-to-play)
 6. [Project Structure](#project-structure)
-7. [Architecture](#architecture)
-8. [The Algorithms](#the-algorithms)
+7. [Team & Work Distribution](#team--work-distribution)
+8. [Architecture](#architecture)
+9. [The Algorithms](#the-algorithms)
    - [Board representation](#board-representation)
    - [Evaluation function](#evaluation-function)
    - [Move ordering](#move-ordering)
@@ -26,11 +27,11 @@ A desktop Connect Four game built with Python and Tkinter, where you play agains
    - [A\* Search](#3-a-search)
    - [Greedy](#4-greedy)
    - [Algorithm summary](#algorithm-summary)
-9. [Benchmarking Tools](#benchmarking-tools)
-10. [Save File Format](#save-file-format)
-11. [Configuration Reference](#configuration-reference)
-12. [Known Limitations](#known-limitations)
-13. [Possible Improvements](#possible-improvements)
+10. [Benchmarking Tools](#benchmarking-tools)
+11. [Save File Format](#save-file-format)
+12. [Configuration Reference](#configuration-reference)
+13. [Known Limitations](#known-limitations)
+14. [Possible Improvements](#possible-improvements)
 
 ---
 
@@ -118,6 +119,21 @@ python game.py
 ├── algorithms.py   # Game logic, evaluation, AI search algorithms, benchmarking
 └── game.py         # Tkinter GUI, game flow, save/load, replay, comparison windows
 ```
+
+## Team & Work Distribution
+
+**Team 2 (Human Logic), project P9: Connect Four AI.** Line numbers refer to `game.py`.
+
+| Member | Work | Lines in `game.py` |
+|---|---|---|
+| **Qais Al-Tloa** | Alpha-Beta Pruning (`choose_alphabeta`); `main()`; core game flow: `__init__`, click/hover handlers, `_play`, `_play_ai`, AI scheduling, `new_game`, `restart_game`, `reset_board`, `undo_turn`, `_restore_moves`; integration of everyone's parts | 36-75, 380-527, 1096-1121 |
+| **Maya Amr** | Minimax (`choose_minimax`); AI tournament (`run_tournament`) and the tournament tab of the comparison window | 859-1020 |
+| **Mark Medhat** | A\* search (`choose_astar`); strategy registry (`STRATEGIES`, `STRATEGY_HELP`); board drawing (`draw_board`, `_on_canvas_resize`); save / load game | 309-379, 528-635 |
+| **Ismail Ayman** | Board rules and win detection; evaluation function and move ordering; strategy / difficulty / board-size change handlers | 636-657 |
+| **Abdelrahman Amr** | Greedy (`choose_greedy`); side panel UI (`_build_ui`, `_section_label`, `_button`); replay window (`open_replay`) | 76-308, 1023-1095 |
+| **Omar Mohammed** | Algorithm comparison (`run_comparison`, `build_test_positions`); telemetry helpers (`LAST_STATS`, `_reset_stats`, `_finish`, `_validate_depth`); comparison window setup and comparison tab | 658-858, 1021 |
+
+Lines 1-34 of `game.py` (imports and colour constants) are shared by the whole team.
 
 ## Architecture
 
@@ -223,7 +239,7 @@ Order:     3, 2, 4, 1, 5, 0, 6      (7-column board; ties keep left-to-right ord
 Why it matters:
 
 - Central moves are statistically the strongest in Connect Four, so they are searched first.
-- For **Alpha-Beta**, good moves searched first produce tight bounds early and allow more cutoffs. Toggle the *Move ordering* checkbox in the UI and watch the "Pruned nodes" counter change.
+- For **Alpha-Beta** and **A\***, good moves searched first produce tight bounds early and allow more cutoffs. Toggle the *Move ordering* checkbox in the UI and watch the "Pruned nodes" counter change.
 - For Minimax it does not change the result, only which of several equally scored moves is chosen first.
 
 ---
@@ -290,7 +306,7 @@ function search(state, depth, α, β, maximizing):
         return best
 ```
 
-**Pruning statistic.** When a cutoff happens, the implementation adds the number of *skipped sibling moves* (`len(moves) - move_index - 1`) to the `pruned` counter. This is the "Pruned nodes" value displayed in the UI. It counts avoided branches at the point of the cutoff, not every descendant inside them, so it is a conservative measure of the savings.
+**Pruning statistic.** When a cutoff happens, Alpha-Beta and A\* add the number of *skipped sibling moves* (`len(moves) - move_index - 1`) to the `pruned` counter. This is the "Pruned nodes" value displayed in the UI. It counts avoided branches at the point of the cutoff, not every descendant inside them, so it is a conservative measure of the savings.
 
 **Complexity:** worst case `O(b^d)` (no better than Minimax). With perfect move ordering it falls to about `O(b^(d/2))`, which effectively lets the AI **search twice as deep in the same time**. This is why centre-first move ordering matters.
 
@@ -298,32 +314,13 @@ function search(state, depth, α, β, maximizing):
 
 ---
 
-### 3. A\* Search
+### 3. A* (best-first search)
 
-**Function:** `choose_astar` | **Type:** best-first, depth-limited | **Optimal vs. a rational opponent:** no
+**Function:** `choose_astar` | **Type:** depth-limited best-first search | **Adversarially optimal:** no
 
-A\* is a classic *pathfinding* algorithm. It keeps a priority queue (frontier) of states and always expands the one with the lowest
+A* keeps a priority queue and expands the state with the lowest value of `f(n) = g(n) + h(n)`. Here, `g(n)` is the number of plies travelled and `h(n)` is `-evaluate(state) / 1000`, so the best-ranked heuristic state is expanded first.
 
-```
-f(n) = g(n) + h(n)
-```
-
-| Term | Meaning in this project |
-|---|---|
-| `g(n)` | Path cost: the number of plies (moves) played from the root to this state |
-| `h(n)` | Heuristic cost: `-score / 1000`, where `score` is the evaluation from the AI's perspective. A *better* position for the AI has a *lower* `h` |
-
-How it works here:
-
-1. Every legal first move is evaluated and pushed onto a heap (`heapq`), tagged with the root move that led to it.
-2. The cheapest state is popped; its children (alternating sides) are scored and pushed.
-3. Each frontier entry remembers `first_move`, the root column that started its line.
-4. The search stops when the popped state is **terminal** (a win, or the board is full) or has reached `max_depth`, and returns that state's `first_move`.
-5. A running `sequence` counter acts as a tie-breaker so the heap never has to compare boards.
-
-**Important caveat.** A\* is designed for single-agent problems. Connect Four has an adversary, and this implementation **does not minimize over the opponent's replies**; it simply follows the most promising-looking line. In effect it assumes the opponent will cooperate. That makes it fast and a fine contrast to Minimax, but **not adversarially optimal** and not guaranteed to find the best move. The project states this openly in the UI, and the comparison tools make the difference measurable.
-
----
+The turns in each generated line still alternate normally, but A* does not back up scores with minimax. It does not guarantee a move that is optimal against every opponent reply and can be fooled by tactics beyond or outside the first expanded states.
 
 ### 4. Greedy
 
@@ -341,11 +338,11 @@ It is extremely fast (at most one evaluation per column) and serves as the **bas
 |---|---|---|---|---|
 | **Models opponent replies** | Yes | Yes | No | No |
 | **Uses search depth** | Yes | Yes | Yes | No (always 1) |
-| **Same result as Minimax** | n/a | Yes | Not guaranteed | Not guaranteed |
+| **Same score as Minimax** | n/a | Yes | No | Not guaranteed |
 | **Pruning** | No | Yes | No | No |
-| **Worst-case cost** | `O(b^d)` | `O(b^d)` | Depends on heuristic | `O(b)` |
-| **Best-case cost** | `O(b^d)` | `O(b^(d/2))` | Depends on heuristic | `O(b)` |
-| **Best suited for** | Reference / correctness | Strong, efficient play | Experimentation | Baseline / Easy opponent |
+| **Worst-case cost** | `O(b^d)` | `O(b^d)` | `O(b^d)` | `O(b)` |
+| **Best-case cost** | `O(b^d)` | `O(b^(d/2))` | Heuristic-dependent | `O(b)` |
+| **Best suited for** | Reference / correctness | Strong, efficient play | Heuristic best-first baseline | Baseline / Easy opponent |
 
 ---
 
@@ -362,7 +359,7 @@ Runs all four algorithms on **three repeatable, legal positions** (`build_test_p
 | Selected move | The column (1-based) chosen in each of the three positions |
 | Evaluation score | Score of the position the search settled on |
 | Visited nodes | Number of search nodes examined |
-| Pruned nodes | Branches skipped (Alpha-Beta only; shown as N/A for others) |
+| Pruned nodes | Branches skipped (Alpha-Beta; shown as N/A for others) |
 | Maximum depth | Deepest ply reached |
 | Execution time | Wall-clock time per decision, via `time.perf_counter()` |
 | Decision quality | A shared, depth-independent static score of the position *after* the chosen move, so different algorithms are judged by the same yardstick |
@@ -417,7 +414,7 @@ Tunable constants live at the top of `algorithms.py` (`WIN_SCORE`) and inside `e
 
 - **The UI freezes while the AI thinks.** Search runs on Tkinter's main thread, so deep searches (Hard, large boards, or Minimax without pruning) cause a short pause.
 - **No transposition table.** Positions reached by different move orders are searched again each time.
-- **A\* and Greedy are not adversarially optimal** by design.
+- **Greedy is not adversarially optimal** because it does not search opponent replies.
 - **Human always moves first** in the GUI. (Tournaments do alternate seats.)
 - Win detection rescans the whole board each call, which is simple and correct but not the fastest approach.
 
