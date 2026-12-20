@@ -1,0 +1,11 @@
+
+- library used in the project.
+
+# game.py
+-  json      (save / load games)
+-  tkinter   (GUI: tk, filedialog, messagebox, ttk)
+
+# algorithms.py / algorithms_1.py
+-  heapq     (A* priority queue)
+-  time      (measure execution time)
+-  random    (Zobrist hash numbers, algorithms_1.py only)
