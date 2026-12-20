@@ -56,12 +56,15 @@ class ConnectFourApp:
         self.difficulty = tk.StringVar(value="Medium")
         self.board_size = tk.StringVar(value="7 x 6")
         self.move_ordering = tk.BooleanVar(value=True)
-        self.status = tk.StringVar(value="Your turn — choose a column.")
+        self.status = tk.StringVar(value="Your turn - choose a column.")
         self.strategy_info = tk.StringVar(value=STRATEGY_HELP[self.strategy.get()])
         self.last_move = None
         self.last_evaluation = tk.StringVar(value="Evaluation: -")
         self.visited_nodes = tk.StringVar(value="Visited nodes: -")
         self.pruned_nodes = tk.StringVar(value="Pruned nodes: -")
+        self.tt_touched = tk.StringVar(value="TT opened/touched: -")
+        self.tt_hits = tk.StringVar(value="TT hits: -")
+        self.tt_size = tk.StringVar(value="TT stored entries: -")
         self.max_depth_reached = tk.StringVar(value="Maximum depth: -")
         self.execution_time = tk.StringVar(value="Execution time: -")
         self.selected_algorithm = tk.StringVar(value="Algorithm: -")
@@ -101,7 +104,7 @@ class ConnectFourApp:
         ).pack(side="left")
         tk.Label(
             header,
-            text="AI LAB  •  Choose a strategy and make your move",
+            text="AI LAB  *  Choose a strategy and make your move",
             font=("Segoe UI", 10),
             fg=MUTED_COLOR,
             bg=BACKGROUND_COLOR,
@@ -224,7 +227,7 @@ class ConnectFourApp:
         difficulty_box.bind("<<ComboboxSelected>>", self._on_difficulty_change)
         tk.Label(
             panel,
-            text="Easy = depth 2  •  Medium = depth 4  •  Hard = depth 5",
+            text="Easy = depth 2  *  Medium = depth 4  *  Hard = depth 5",
             bg=PANEL_COLOR,
             fg=MUTED_COLOR,
             font=("Segoe UI", 8),
@@ -267,6 +270,9 @@ class ConnectFourApp:
             self.last_evaluation,
             self.visited_nodes,
             self.pruned_nodes,
+            self.tt_touched,
+            self.tt_hits,
+            self.tt_size,
             self.max_depth_reached,
             self.execution_time,
         ):
@@ -429,6 +435,9 @@ class ConnectFourApp:
         self.visited_nodes.set("Visited nodes: {}".format(LAST_STATS["visited"]))
         pruned = LAST_STATS["pruned"] if LAST_STATS["supports_pruning"] else "N/A"
         self.pruned_nodes.set("Pruned nodes: {}".format(pruned))
+        self.tt_touched.set("TT opened/touched: {}".format(LAST_STATS["tt_touched"]))
+        self.tt_hits.set("TT hits: {}".format(LAST_STATS["tt_hits"]))
+        self.tt_size.set("TT stored entries: {}".format(LAST_STATS["tt_size"]))
         self.max_depth_reached.set(
             "Maximum depth: {}".format(LAST_STATS["max_depth"])
         )
@@ -479,7 +488,7 @@ class ConnectFourApp:
         elif player == HUMAN:
             self.status.set("AI is thinking...")
         else:
-            self.status.set("Your turn — choose a column.")
+            self.status.set("Your turn - choose a column.")
 
     def new_game(self):
         self._cancel_ai_turn()
@@ -493,9 +502,12 @@ class ConnectFourApp:
         self.last_evaluation.set("Evaluation: -")
         self.visited_nodes.set("Visited nodes: -")
         self.pruned_nodes.set("Pruned nodes: -")
+        self.tt_touched.set("TT opened/touched: -")
+        self.tt_hits.set("TT hits: -")
+        self.tt_size.set("TT stored entries: -")
         self.max_depth_reached.set("Maximum depth: -")
         self.execution_time.set("Execution time: -")
-        self.status.set("Your turn — choose a column.")
+        self.status.set("Your turn - choose a column.")
         self.draw_board()
 
     def restart_game(self):
@@ -514,7 +526,7 @@ class ConnectFourApp:
         self.moves = self.moves[:-remove_count]
         self._restore_moves(self.moves)
         self.game_over = False
-        self.status.set("Your turn — choose a column.")
+        self.status.set("Your turn - choose a column.")
         self.draw_board()
 
     def _restore_moves(self, moves):
@@ -622,15 +634,15 @@ class ConnectFourApp:
         self.strategy_info.set(STRATEGY_HELP[strategy])
         self.game_over = bool(winner(board) or not legal_moves(board))
         if winner(board) == HUMAN:
-            self.status.set("Loaded game — you won.")
+            self.status.set("Loaded game - you won.")
         elif winner(board) == AI:
-            self.status.set("Loaded game — the AI won.")
+            self.status.set("Loaded game - the AI won.")
         elif self.game_over:
-            self.status.set("Loaded game — it's a draw.")
+            self.status.set("Loaded game - it's a draw.")
         elif len(moves) % 2:
             self._schedule_ai_turn()
         else:
-            self.status.set("Loaded game — your turn.")
+            self.status.set("Loaded game - your turn.")
         self.draw_board()
 
     def _on_strategy_change(self, _event=None):
@@ -679,20 +691,20 @@ class ConnectFourApp:
         ).pack(anchor="w", padx=8, pady=(8, 3))
         compare_table = ttk.Treeview(
             compare_tab, columns=("Metric",) + names,
-            show="headings", height=7,
+            show="headings", height=9,
         )
         compare_table.heading("Metric", text="Metric")
-        compare_table.column("Metric", width=195, anchor="w")
+        compare_table.column("Metric", width=220, anchor="w")
         for name in names:
             compare_table.heading(name, text=name)
-            compare_table.column(name, width=150, anchor="center")
+            compare_table.column(name, width=145, anchor="center")
         compare_table.pack(fill="x", padx=8, pady=4)
 
         chart_frame = tk.Frame(compare_tab, bg="#f3f6fb")
         chart_frame.pack(fill="both", expand=True, padx=4)
         charts = {}
         for index, key in enumerate(
-            ("elapsed_ms", "visited", "pruned", "evaluation")
+            ("elapsed_ms", "visited", "tt_touched", "evaluation")
         ):
             chart = tk.Canvas(
                 chart_frame, height=130, bg="white",
@@ -781,8 +793,10 @@ class ConnectFourApp:
             for name in names:
                 items = samples[name]
                 result = {"algorithm": name}
-                for key in ("evaluation", "visited", "max_depth", "elapsed_ms",
-                            "decision_quality"):
+                for key in (
+                    "evaluation", "visited", "tt_touched", "tt_hits", "tt_size",
+                    "max_depth", "elapsed_ms", "decision_quality",
+                ):
                     result[key] = sum(item[key] for item in items) / len(items)
                 result["pruned"] = (
                     sum(item["pruned"] for item in items) / len(items)
@@ -799,6 +813,9 @@ class ConnectFourApp:
                 ("Evaluation score (mean)", "evaluation"),
                 ("Visited nodes (mean)", "visited"),
                 ("Pruned nodes (mean)", "pruned"),
+                ("TT opened/touched (mean)", "tt_touched"),
+                ("TT hits (mean)", "tt_hits"),
+                ("TT stored entries (mean)", "tt_size"),
                 ("Maximum depth (mean)", "max_depth"),
                 ("Execution time ms (mean)", "elapsed_ms"),
                 ("Decision quality: immediate common-eval mean", "decision_quality"),
@@ -819,15 +836,12 @@ class ConnectFourApp:
 
             draw_bars(charts["elapsed_ms"], results, "elapsed_ms", "Execution time (ms)")
             draw_bars(charts["visited"], results, "visited", "Visited nodes")
-            draw_bars(charts["pruned"], results, "pruned", "Pruned nodes")
+            draw_bars(charts["tt_touched"], results, "tt_touched", "TT opened/touched")
             draw_bars(charts["evaluation"], results, "evaluation", "Evaluation score")
             compare_note.set(
-                "Minimax explores both players' replies but grows exponentially and "
-                "can miss tactics beyond its depth. Alpha-Beta returns the same depth-limited "
-                "minimax choice while pruning; savings depend on move ordering. A* ranks "
-                "states by path cost plus a heuristic but does not guarantee adversarial "
-                "optimality. Greedy scores only the immediate successor. Decision quality "
-                "is a shared static evaluation after the move, not a guarantee of optimal play."
+                "Zobrist hashing keys board states for the transposition table. "
+                "TT opened/touched counts lookups, TT hits counts cached cutoffs, "
+                "and TT stored entries shows how many entries were saved."
             )
 
         compare_controls = tk.Frame(compare_tab, bg="#f3f6fb")
