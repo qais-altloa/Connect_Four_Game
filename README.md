@@ -122,7 +122,7 @@ python game.py
 
 ## Team & Work Distribution
 
-**Team 2 (Human Logic), project P9: Connect Four AI.** Line numbers refer to `game.py`.
+**(Human Logic), project P9: Connect Four AI.** Line numbers refer to `game.py`.
 
 | Member | Work | Lines in `game.py` |
 |---|---|---|
