@@ -129,8 +129,8 @@ python game.py
 | **Qais Al-Tloa** | Alpha-Beta Pruning (`choose_alphabeta`, shared with Omar); `main()`; core game flow: `__init__`, `_on_click`, `_play`, `_play_ai`, `new_game`, `undo_turn`, `_restore_moves`; integration of everyone's parts | 36-75, 380-396, 411-449, 460-500, 507-527, 1096-1121 |
 | **Maya Amr** | Minimax (`choose_minimax`); strategy registry (`STRATEGIES`, `STRATEGY_HELP`); save / load game (`save_game`, `load_game`) | 528-635 |
 | **Mark Medhat** | A\* search (`choose_astar`, shared with Abdelrahman); AI tournament (`run_tournament`) and the tournament tab of the comparison window; board drawing (`draw_board`, `_on_canvas_resize`) | 309-379, 859-1020 |
-| **Abdelrahman Amr** | A\* search (`choose_astar`, shared with Mark); board rules and win detection; evaluation function and move ordering; hover preview handlers (`_on_motion`, `_on_leave`); AI turn scheduling (`_schedule_ai_turn`, `_cancel_ai_turn`); `restart_game`, `reset_board`; strategy / difficulty / board-size change handlers | 397-410, 450-459, 501-506, 636-657 |
-| **Ismail Ayman** | Greedy (`choose_greedy`); side panel UI (`_build_ui`, `_section_label`, `_button`); replay window (`open_replay`) | 76-308, 1023-1095 |
+| **Abdelrahman Amr** | A\* search (`choose_astar`, shared with Mark); board rules and win detection; evaluation function and move ordering; hover preview handlers (`_on_motion`, `_on_leave`); AI turn scheduling (`_schedule_ai_turn`, `_cancel_ai_turn`); `restart_game`, `reset_board`; strategy / difficulty / board-size change handlers; UI helper widgets (`_section_label`, `_button`); replay window (`open_replay`) | 292-307, 397-410, 450-459, 501-506, 636-657, 1023-1095 |
+| **Ismail Ayman** | Greedy (`choose_greedy`); side panel UI (`_build_ui`) | 76-290 |
 | **Omar Mohammed** | Alpha-Beta Pruning (`choose_alphabeta`, shared with Qais); algorithm comparison (`run_comparison`, `build_test_positions`); telemetry helpers (`LAST_STATS`, `_reset_stats`, `_finish`, `_validate_depth`); comparison window setup and comparison tab | 658-858|
 
 Lines 1-34 of `game.py` (imports and colour constants) are shared by the whole team.
