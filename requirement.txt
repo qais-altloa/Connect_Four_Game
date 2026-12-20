@@ -1,5 +1,5 @@
 
-- library used in the project.
+- libraries used in the project.
 
 # game.py
 -  json      (save / load games)
