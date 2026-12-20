@@ -14,7 +14,6 @@ UPPER = 2
 
 zobrist_table = []
 hash_map = {}
-board_hash = 0
 last_tt_touched = 0
 last_tt_hits = 0
 
@@ -33,7 +32,7 @@ LAST_STATS = {
 
 
 def init_zobrist(rows, cols, seed=42):
-    global zobrist_table, hash_map, board_hash, last_tt_touched, last_tt_hits
+    global zobrist_table, hash_map, last_tt_touched, last_tt_hits
     rng = random.Random(seed)
     zobrist_table = [
         [
@@ -43,7 +42,6 @@ def init_zobrist(rows, cols, seed=42):
         for _ in range(2)
     ]
     hash_map.clear()
-    board_hash = 0
     last_tt_touched = 0
     last_tt_hits = 0
 
