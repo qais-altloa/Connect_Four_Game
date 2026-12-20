@@ -1,12 +1,22 @@
 import heapq
+import random
 import time
-
 
 ROWS = 6
 COLS = 7
 HUMAN = 1
 AI = 2
 WIN_SCORE = 1_000_000
+
+EXACT = 0
+LOWER = 1
+UPPER = 2
+
+zobrist_table = []
+hash_map = {}
+board_hash = 0
+last_tt_touched = 0
+last_tt_hits = 0
 
 LAST_STATS = {
     "visited": 0,
@@ -16,7 +26,90 @@ LAST_STATS = {
     "evaluation": 0,
     "algorithm": "",
     "supports_pruning": False,
+    "tt_touched": 0,
+    "tt_hits": 0,
+    "tt_size": 0,
 }
+
+
+def init_zobrist(rows, cols, seed=42):
+    global zobrist_table, hash_map, board_hash, last_tt_touched, last_tt_hits
+    rng = random.Random(seed)
+    zobrist_table = [
+        [
+            [rng.getrandbits(64) for _ in range(cols)]
+            for _ in range(rows)
+        ]
+        for _ in range(2)
+    ]
+    hash_map.clear()
+    board_hash = 0
+    last_tt_touched = 0
+    last_tt_hits = 0
+
+
+def clear_tt():
+    global hash_map, last_tt_touched, last_tt_hits
+    hash_map.clear()
+    last_tt_touched = 0
+    last_tt_hits = 0
+
+
+def compute_hash(board):
+    _ensure_zobrist(ROWS, COLS)
+    h = 0
+    for r in range(ROWS):
+        for c in range(COLS):
+            piece = board[r][c]
+            if piece:
+                h ^= zobrist_table[piece - 1][r][c]
+    return h
+
+
+def update_hash(current_hash, r, c, player):
+    return current_hash ^ zobrist_table[player - 1][r][c]
+
+
+def lookup(current_hash, depth, alpha, beta):
+    global last_tt_touched, last_tt_hits
+    last_tt_touched += 1
+    entry = hash_map.get(current_hash)
+    if entry is None:
+        return None, alpha, beta, None
+
+    stored_depth, score, flag, best_move = entry
+    if stored_depth < depth:
+        return None, alpha, beta, best_move
+
+    # Count every depth-sufficient entry that contributes to this search,
+    # including bounds that narrow the window without immediately cutting off.
+    last_tt_hits += 1
+    if flag == EXACT:
+        return score, alpha, beta, best_move
+    if flag == LOWER:
+        alpha = max(alpha, score)
+    elif flag == UPPER:
+        beta = min(beta, score)
+
+    if alpha >= beta:
+        return score, alpha, beta, best_move
+
+    return None, alpha, beta, best_move
+
+
+def store(current_hash, score, depth, flag, best_move=None):
+    entry = hash_map.get(current_hash)
+    if entry is None or entry[0] <= depth:
+        hash_map[current_hash] = (depth, score, flag, best_move)
+
+
+def _ensure_zobrist(rows=ROWS, cols=COLS):
+    if (
+        not zobrist_table
+        or len(zobrist_table[0]) != rows
+        or len(zobrist_table[0][0]) != cols
+    ):
+        init_zobrist(rows, cols)
 
 
 def set_board_size(rows, cols):
@@ -24,6 +117,7 @@ def set_board_size(rows, cols):
     if rows < 4 or cols < 4:
         raise ValueError("Board dimensions must be at least 4 x 4.")
     ROWS, COLS = rows, cols
+    init_zobrist(ROWS, COLS)
 
 
 def new_board():
@@ -111,8 +205,6 @@ def evaluate_window(window, ai_player=AI):
     if ai_count and opponent_count:
         return 0
 
-    # Open twos and threes reward useful patterns; opponent weights are
-    # slightly larger because allowing a threat is more dangerous.
     ai_weights = {1: 1, 2: 12, 3: 80}
     opponent_weights = {1: 1, 2: 14, 3: 95}
     if ai_count:
@@ -123,7 +215,6 @@ def evaluate_window(window, ai_player=AI):
 
 
 def evaluate(board, ai_player=AI):
-    """Return a non-terminal position score from ai_player's perspective."""
     opponent = HUMAN if ai_player == AI else AI
     result = winner(board)
     if result == ai_player:
@@ -134,7 +225,6 @@ def evaluate(board, ai_player=AI):
         return 0
     score = 0
 
-    # Centre control makes useful four-cell windows available in both directions.
     center_cols = (COLS // 2,) if COLS % 2 else (COLS // 2 - 1, COLS // 2)
     for col in center_cols:
         center = [board[row][col] for row in range(ROWS)]
@@ -160,7 +250,6 @@ def evaluate(board, ai_player=AI):
                     [board[row + i][col - i] for i in range(4)], ai_player
                 )
 
-    # Explicitly value immediate wins and penalize immediate opponent wins.
     score += _winning_move_count(board, ai_player) * 250
     score -= _winning_move_count(board, opponent) * 300
     return score
@@ -177,14 +266,19 @@ def position_score(board, depth_left, ai_player=AI):
     return evaluate(board, ai_player)
 
 
-def ordered_moves(board, move_ordering=True):
+def ordered_moves(board, move_ordering=True, preferred_move=None):
     moves = legal_moves(board)
     if not move_ordering:
         return moves
-    return sorted(moves, key=lambda col: abs(COLS // 2 - col))
+    moves.sort(key=lambda col: abs(COLS // 2 - col))
+    if preferred_move in moves:
+        moves.remove(preferred_move)
+        moves.insert(0, preferred_move)
+    return moves
 
 
 def _reset_stats(algorithm, supports_pruning=False):
+    clear_tt()
     LAST_STATS.update({
         "visited": 0,
         "pruned": 0,
@@ -193,22 +287,27 @@ def _reset_stats(algorithm, supports_pruning=False):
         "evaluation": 0,
         "algorithm": algorithm,
         "supports_pruning": supports_pruning,
+        "tt_touched": 0,
+        "tt_hits": 0,
+        "tt_size": 0,
     })
 
 
 def _finish(move, start_time, evaluation):
     LAST_STATS["elapsed_ms"] = (time.perf_counter() - start_time) * 1000
     LAST_STATS["evaluation"] = evaluation
+    LAST_STATS["tt_touched"] = last_tt_touched
+    LAST_STATS["tt_hits"] = last_tt_hits
+    LAST_STATS["tt_size"] = len(hash_map)
     return move, evaluation
 
 
 def _validate_depth(max_depth):
-    if not isinstance(max_depth, int) or max_depth < 1:
+    if not isinstance(max_depth, int) or isinstance(max_depth, bool) or max_depth < 1:
         raise ValueError("Search depth must be a positive integer.")
 
 
 def choose_greedy(board, max_depth=None, move_ordering=True, ai_player=AI):
-    """Choose the best immediate successor; this does not model opponent replies."""
     _reset_stats("Greedy")
     start = time.perf_counter()
     moves = ordered_moves(board, move_ordering)
@@ -228,11 +327,6 @@ def choose_greedy(board, max_depth=None, move_ordering=True, ai_player=AI):
 
 
 def choose_astar(board, max_depth, move_ordering=True, ai_player=AI):
-    """Best-first, A*-style search to a depth-limited horizon.
-
-    Turns alternate normally, but the heuristic ranks states from the AI's
-    perspective. It does not minimize over every opponent reply like minimax.
-    """
     _validate_depth(max_depth)
     _reset_stats("A*")
     start = time.perf_counter()
@@ -246,12 +340,8 @@ def choose_astar(board, max_depth, move_ordering=True, ai_player=AI):
     for col in moves:
         child = drop_piece(board, col, ai_player)
         score = position_score(child, max_depth - 1, ai_player)
-        # A* minimizes f(n) = g(n) + h(n): plies travelled plus heuristic cost.
         heuristic_cost = -score / 1000
-        path_cost = 1
-        heapq.heappush(
-            frontier, (path_cost + heuristic_cost, sequence, child, opponent, 1, col)
-        )
+        heapq.heappush(frontier, (1 + heuristic_cost, sequence, child, opponent, 1, col))
         sequence += 1
 
     while frontier:
@@ -270,17 +360,9 @@ def choose_astar(board, max_depth, move_ordering=True, ai_player=AI):
             next_side = HUMAN if side == AI else AI
             score = position_score(child, max_depth - child_depth, ai_player)
             heuristic_cost = -score / 1000
-            path_cost = child_depth
             heapq.heappush(
                 frontier,
-                (
-                    path_cost + heuristic_cost,
-                    sequence,
-                    child,
-                    next_side,
-                    child_depth,
-                    first_move,
-                ),
+                (child_depth + heuristic_cost, sequence, child, next_side, child_depth, first_move),
             )
             sequence += 1
 
@@ -288,99 +370,117 @@ def choose_astar(board, max_depth, move_ordering=True, ai_player=AI):
 
 
 def choose_minimax(board, max_depth, move_ordering=True, ai_player=AI):
-    """Return a move and score using the full maximizing/minimizing search."""
     _validate_depth(max_depth)
     _reset_stats("Minimax")
+    _ensure_zobrist(ROWS, COLS)
     start = time.perf_counter()
     opponent = HUMAN if ai_player == AI else AI
 
-    def search(state, depth, maximizing):
+    def search(state, depth, current_hash, maximizing):
         LAST_STATS["visited"] += 1
-        LAST_STATS["max_depth"] = max(
-            LAST_STATS["max_depth"], max_depth - depth
-        )
-        moves = ordered_moves(state, move_ordering)
-        if winner(state) or depth == 0 or not moves:
-            return position_score(state, depth, ai_player), None
+        LAST_STATS["max_depth"] = max(LAST_STATS["max_depth"], max_depth - depth)
 
+        cached, _, _, tt_move = lookup(current_hash, depth, float("-inf"), float("inf"))
+        if cached is not None:
+            return cached, tt_move
+
+        moves = ordered_moves(state, move_ordering, tt_move)
+        if winner(state) or depth == 0 or not moves:
+            score = position_score(state, depth, ai_player)
+            store(current_hash, score, depth, EXACT, None)
+            return score, None
+
+        player = ai_player if maximizing else opponent
         best_move = moves[0]
         if maximizing:
             value = float("-inf")
             for col in moves:
-                score, _ = search(
-                    drop_piece(state, col, ai_player), depth - 1, False
-                )
+                row = next(r for r in range(ROWS - 1, -1, -1) if state[r][col] == 0)
+                child = drop_piece(state, col, player)
+                child_hash = update_hash(current_hash, row, col, player)
+                score, _ = search(child, depth - 1, child_hash, False)
                 if score > value:
                     value, best_move = score, col
-            return value, best_move
+        else:
+            value = float("inf")
+            for col in moves:
+                row = next(r for r in range(ROWS - 1, -1, -1) if state[r][col] == 0)
+                child = drop_piece(state, col, player)
+                child_hash = update_hash(current_hash, row, col, player)
+                score, _ = search(child, depth - 1, child_hash, True)
+                if score < value:
+                    value, best_move = score, col
 
-        value = float("inf")
-        for col in moves:
-            score, _ = search(
-                drop_piece(state, col, opponent), depth - 1, True
-            )
-            if score < value:
-                value, best_move = score, col
+        store(current_hash, value, depth, EXACT, best_move)
         return value, best_move
 
-    score, move = search(board, max_depth, True)
+    score, move = search(board, max_depth, compute_hash(board), True)
     return _finish(move, start, score)
 
 
 def choose_alphabeta(board, max_depth, move_ordering=True, ai_player=AI):
-    """Return a minimax move while pruning branches outside alpha/beta bounds."""
     _validate_depth(max_depth)
     _reset_stats("Alpha-Beta", supports_pruning=True)
+    _ensure_zobrist(ROWS, COLS)
     start = time.perf_counter()
     opponent = HUMAN if ai_player == AI else AI
 
-    def search(state, depth, alpha, beta, maximizing):
+    def search(state, depth, alpha, beta, current_hash, maximizing):
         LAST_STATS["visited"] += 1
-        LAST_STATS["max_depth"] = max(
-            LAST_STATS["max_depth"], max_depth - depth
-        )
-        moves = ordered_moves(state, move_ordering)
-        if winner(state) or depth == 0 or not moves:
-            return position_score(state, depth, ai_player), None
+        LAST_STATS["max_depth"] = max(LAST_STATS["max_depth"], max_depth - depth)
 
+        alpha_orig = alpha
+        beta_orig = beta
+        cached, alpha, beta, tt_move = lookup(current_hash, depth, alpha, beta)
+        if cached is not None:
+            return cached, tt_move
+
+        moves = ordered_moves(state, move_ordering, tt_move)
+        if winner(state) or depth == 0 or not moves:
+            score = position_score(state, depth, ai_player)
+            store(current_hash, score, depth, EXACT, None)
+            return score, None
+
+        player = ai_player if maximizing else opponent
         best_move = moves[0]
         if maximizing:
             value = float("-inf")
             for move_index, col in enumerate(moves):
-                score, _ = search(
-                    drop_piece(state, col, ai_player),
-                    depth - 1,
-                    alpha,
-                    beta,
-                    False,
-                )
+                row = next(r for r in range(ROWS - 1, -1, -1) if state[r][col] == 0)
+                child = drop_piece(state, col, player)
+                child_hash = update_hash(current_hash, row, col, player)
+                score, _ = search(child, depth - 1, alpha, beta, child_hash, False)
                 if score > value:
                     value, best_move = score, col
                 alpha = max(alpha, value)
                 if alpha >= beta:
                     LAST_STATS["pruned"] += len(moves) - move_index - 1
                     break
-            return value, best_move
+        else:
+            value = float("inf")
+            for move_index, col in enumerate(moves):
+                row = next(r for r in range(ROWS - 1, -1, -1) if state[r][col] == 0)
+                child = drop_piece(state, col, player)
+                child_hash = update_hash(current_hash, row, col, player)
+                score, _ = search(child, depth - 1, alpha, beta, child_hash, True)
+                if score < value:
+                    value, best_move = score, col
+                beta = min(beta, value)
+                if alpha >= beta:
+                    LAST_STATS["pruned"] += len(moves) - move_index - 1
+                    break
 
-        value = float("inf")
-        for move_index, col in enumerate(moves):
-            score, _ = search(
-                drop_piece(state, col, opponent),
-                depth - 1,
-                alpha,
-                beta,
-                True,
-            )
-            if score < value:
-                value, best_move = score, col
-            beta = min(beta, value)
-            if alpha >= beta:
-                LAST_STATS["pruned"] += len(moves) - move_index - 1
-                break
+        if value <= alpha_orig:
+            flag = UPPER
+        elif value >= beta_orig:
+            flag = LOWER
+        else:
+            flag = EXACT
+        store(current_hash, value, depth, flag, best_move)
         return value, best_move
 
     score, move = search(
-        board, max_depth, float("-inf"), float("inf"), True
+        board, max_depth, float("-inf"), float("inf"), compute_hash(board), True
     )
     return _finish(move, start, score)
 
@@ -393,15 +493,15 @@ STRATEGIES = {
 }
 
 STRATEGY_HELP = {
-    "Minimax": "Depth-limited adversarial search; explores every reply.",
-    "Alpha-Beta": "Minimax with bounds that prune branches that cannot change the choice.",
-    "A*": "Best-first f=g+h search (plies plus negative evaluation); not adversarially optimal.",
+    "Minimax": "Depth-limited adversarial search with Zobrist TT.",
+    "Alpha-Beta": "Minimax with alpha-beta pruning and Zobrist TT.",
+    "A*": "Heuristic best-first baseline; not adversarial minimax.",
     "Greedy": "Chooses the best immediate position; does not search opponent replies.",
 }
 
 
 def run_comparison(board, max_depth, move_ordering=True):
-    """Run each strategy on the same immutable board and return measured results."""
+    _validate_depth(max_depth)
     rows = []
     for name in ("Minimax", "Alpha-Beta", "A*", "Greedy"):
         move, evaluation = STRATEGIES[name](
@@ -415,6 +515,9 @@ def run_comparison(board, max_depth, move_ordering=True):
             "evaluation": evaluation,
             "visited": stats["visited"],
             "pruned": stats["pruned"] if stats["supports_pruning"] else None,
+            "tt_touched": stats["tt_touched"],
+            "tt_hits": stats["tt_hits"],
+            "tt_size": stats["tt_size"],
             "max_depth": stats["max_depth"],
             "elapsed_ms": stats["elapsed_ms"],
             "decision_quality": position_score(child, 0, AI),
@@ -423,7 +526,6 @@ def run_comparison(board, max_depth, move_ordering=True):
 
 
 def build_test_positions(rows=None, cols=None):
-    """Create three repeatable legal positions for fair algorithm comparisons."""
     if rows is not None or cols is not None:
         if rows is None or cols is None:
             raise ValueError("Specify both board dimensions.")
@@ -448,7 +550,6 @@ def build_test_positions(rows=None, cols=None):
 
 def run_tournament(first_strategy, second_strategy, depth, rows, cols,
                    games=5, move_ordering=True):
-    """Simulate alternating-seat games and return measured per-game and totals."""
     if first_strategy not in STRATEGIES or second_strategy not in STRATEGIES:
         raise ValueError("Choose two available AI strategies.")
     if first_strategy == second_strategy:
