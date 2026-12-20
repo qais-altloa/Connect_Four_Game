@@ -127,8 +127,8 @@ python game.py
 | Member | Work | Lines in `game.py` |
 |---|---|---|
 | **Qais Al-Tloa** | Alpha-Beta Pruning (`choose_alphabeta`, shared with Omar); `main()`; core game flow: `__init__`, click/hover handlers, `_play`, `_play_ai`, AI scheduling, `new_game`, `restart_game`, `reset_board`, `undo_turn`, `_restore_moves`; integration of everyone's parts | 36-75, 380-527, 1096-1121 |
-| **Maya Amr** | Minimax (`choose_minimax`); strategy registry (`STRATEGIES`, `STRATEGY_HELP`) | - |
-| **Mark Medhat** | A\* search (`choose_astar`, shared with Abdelrahman); AI tournament (`run_tournament`) and the tournament tab of the comparison window; board drawing (`draw_board`, `_on_canvas_resize`); save / load game | 309-379, 528-635, 859-1020 |
+| **Maya Amr** | Minimax (`choose_minimax`); strategy registry (`STRATEGIES`, `STRATEGY_HELP`); save / load game (`save_game`, `load_game`) | 528-635 |
+| **Mark Medhat** | A\* search (`choose_astar`, shared with Abdelrahman); AI tournament (`run_tournament`) and the tournament tab of the comparison window; board drawing (`draw_board`, `_on_canvas_resize`) | 309-379, 859-1020 |
 | **Abdelrahman Amr** | A\* search (`choose_astar`, shared with Mark); board rules and win detection; evaluation function and move ordering; strategy / difficulty / board-size change handlers | 636-657 |
 | **Ismail Ayman** | Greedy (`choose_greedy`); side panel UI (`_build_ui`, `_section_label`, `_button`); replay window (`open_replay`) | 76-308, 1023-1095 |
 | **Omar Mohammed** | Alpha-Beta Pruning (`choose_alphabeta`, shared with Qais); algorithm comparison (`run_comparison`, `build_test_positions`); telemetry helpers (`LAST_STATS`, `_reset_stats`, `_finish`, `_validate_depth`); comparison window setup and comparison tab | 658-858|
